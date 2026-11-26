@@ -19,7 +19,11 @@ try {
 
 function describe(e: Event): string | null {
   switch (e.type) {
-    case 'PushEvent':         return `pushed ${e.payload.commits?.length ?? 0} commit(s) to`;
+    case 'PushEvent': {
+      // GitHub's events API often omits the commit list now; use size when present, else say "pushed to".
+      const n = e.payload.size ?? e.payload.distinct_size ?? e.payload.commits?.length;
+      return n ? `pushed ${n} commit${n === 1 ? '' : 's'} to` : 'pushed to';
+    }
     case 'CreateEvent':       return `created ${e.payload.ref_type} in`;
     case 'PullRequestEvent':  return `${e.payload.action} a pull request in`;
     case 'IssuesEvent':       return `${e.payload.action} an issue in`;
