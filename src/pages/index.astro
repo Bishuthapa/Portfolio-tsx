@@ -1,10 +1,9 @@
 ---
+// Home page: a terminal window. Each "command" is a section; everything is a real link.
 import BaseLayout from '../layouts/BaseLayout.astro';
-import ProjectCard from '../components/ProjectCard.astro';
 import { getCollection } from 'astro:content';
 import { getStars, getLatestRepos } from '../lib/github';
-import { SITE, BIO, PROJECTS, DOTFILES } from '../config';
-import { ArrowUpRight, Star } from 'lucide-astro';
+import { SITE, BIO, PROJECTS, DOTFILES, LINKS } from '../config';
 
 const [stars, latest] = await Promise.all([
   getStars(PROJECTS.map((p) => p.repo)),
@@ -19,91 +18,91 @@ const ago = (iso: string) => {
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft))
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
-  .slice(0, 3);
+  .slice(0, 5);
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-const fmt = (d: Date) =>
-  d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+const rowCls = 'group -mx-2 grid grid-cols-[auto_1fr] sm:grid-cols-[11rem_1fr_auto] gap-x-3 gap-y-0.5 rounded px-2 py-1 hover:bg-bg transition-colors';
+const ext = (href: string | null) => !!href?.startsWith('http');
 ---
 <BaseLayout>
-  <!-- Hero -->
-  <section class="mb-14">
-    <h1 class="text-2xl font-semibold lowercase tracking-tight">{SITE.name}</h1>
-    <div class="mt-4 space-y-2 text-sm text-fg-muted leading-relaxed">
-      {BIO.map((line) => <p>{line}</p>)}
-    </div>
-    <p class="mt-4 text-sm">
-      <a href={`mailto:${SITE.email}`} class="text-accent-fg hover:underline underline-offset-4">{SITE.email}</a>
-    </p>
-  </section>
+  <h1 class="sr-only">{SITE.name}</h1>
 
-  <!-- Projects -->
-  <section class="mb-14">
-    <h2 class="mb-3 text-xs uppercase tracking-widest text-fg-muted">projects</h2>
-    <div>
-      {PROJECTS.map((p) => (
-        <ProjectCard project={p} stars={p.repo ? (stars[p.repo] ?? -1) : -1} />
-      ))}
+  <section class="term" aria-label="About me, as a terminal session">
+    <div class="term-bar" aria-hidden="true">
+      <span class="term-dot"></span><span class="term-dot"></span><span class="term-dot"></span>
+      <span class="ml-2 text-xs text-fg-muted">{SITE.handle}@portfolio: ~</span>
     </div>
-  </section>
 
-  <!-- Latest on GitHub (build-time; hidden if GitHub refuses the request) -->
-  {latest.length > 0 && (
-  <section class="mb-14">
-    <div class="mb-3 flex items-baseline justify-between">
-      <h2 class="text-xs uppercase tracking-widest text-fg-muted">latest on github</h2>
-      <a href={`https://github.com/${SITE.githubUser}?tab=repositories`} target="_blank" rel="noopener noreferrer"
-         class="text-xs text-fg-muted hover:text-fg transition-colors">all repos →</a>
-    </div>
-    <div>
-      {latest.map((r) => (
-        <a href={r.url} target="_blank" rel="noopener noreferrer"
-           class="group flex items-start sm:items-baseline justify-between gap-3 border-b border-border/60 py-2.5 -mx-2 px-2 rounded-md hover:bg-bg-subtle transition-colors">
-          <span class="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2">
-            <span class="font-medium text-fg group-hover:text-accent-fg transition-colors shrink-0">{r.name}</span>
-            {r.desc && <span class="text-fg-muted text-sm sm:truncate">{r.desc}</span>}
-          </span>
-          <span class="flex items-center gap-2 shrink-0 pt-0.5 sm:pt-0 text-xs text-fg-muted tabular-nums">
-            {r.language && <span class="hidden sm:inline">{r.language.toLowerCase()}</span>}
-            {r.stars > 0 && <span class="inline-flex items-center gap-0.5"><Star size={12} /> {r.stars}</span>}
-            <span>{ago(r.pushed)}</span>
-          </span>
-        </a>
-      ))}
-    </div>
-  </section>
-  )}
+    <div class="term-body">
+      <!-- whoami -->
+      <p class="term-cmd">whoami</p>
+      <div class="term-out">
+        <p class="text-xl font-semibold tracking-tight text-fg lowercase">{SITE.name}</p>
+        <div class="mt-1 space-y-1">{BIO.map((line) => <p>{line}</p>)}</div>
+      </div>
 
-  <!-- Dotfiles -->
-  {DOTFILES.href && (
-  <section class="mb-14">
-    <h2 class="mb-3 text-xs uppercase tracking-widest text-fg-muted">dotfiles</h2>
-    <a href={DOTFILES.href} target="_blank" rel="noopener noreferrer"
-       class="group inline-flex items-baseline gap-2 text-sm hover:text-accent-fg transition-colors">
-      <span class="font-medium">dotfiles</span>
-      <span class="text-fg-muted">{DOTFILES.desc}</span>
-      <ArrowUpRight size={13} class="opacity-0 group-hover:opacity-100 transition-opacity" />
-    </a>
-  </section>
-  )}
+      <!-- projects -->
+      <p class="term-cmd">ls projects/</p>
+      <div class="term-out">
+        {PROJECTS.map((p) => {
+          const Tag = p.href ? 'a' : 'div';
+          const s = p.repo ? (stars[p.repo] ?? -1) : -1;
+          const tag = p.tag ?? (p.href ? null : 'private');
+          return (
+            <Tag href={p.href ?? undefined} target={ext(p.href) ? '_blank' : undefined} rel={ext(p.href) ? 'noopener noreferrer' : undefined} class={rowCls}>
+              <span class:list={['font-medium text-fg', p.href && 'group-hover:text-accent-fg transition-colors']}>{p.name}{p.href?.startsWith('/') ? '/' : ''}</span>
+              <span class="col-span-2 sm:col-span-1 row-start-2 sm:row-start-auto min-w-0">{p.desc}</span>
+              <span class="col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto justify-self-end flex items-center gap-2 text-xs">
+                {s > 0 && <span>★ {s}</span>}
+                {tag && <span class="rounded border border-border px-1.5 text-[0.65rem]">{tag}</span>}
+              </span>
+            </Tag>
+          );
+        })}
+      </div>
 
-  <!-- Writing -->
-  <section>
-    <div class="mb-3 flex items-baseline justify-between">
-      <h2 class="text-xs uppercase tracking-widest text-fg-muted">writing</h2>
-      <a href="/blog" class="text-xs text-fg-muted hover:text-fg transition-colors">all posts →</a>
-    </div>
-    {posts.length === 0 ? (
-      <p class="text-sm text-fg-muted">no posts yet.</p>
-    ) : (
-      <div>
-        {posts.map((post) => (
-          <a href={`/blog/${post.id}`}
-             class="group flex items-baseline justify-between gap-3 border-b border-border/60 py-2.5 -mx-2 px-2 rounded-md hover:bg-bg-subtle transition-colors">
-            <span class="text-sm text-fg group-hover:text-accent-fg transition-colors truncate">{post.data.title}</span>
-            <span class="shrink-0 text-xs text-fg-muted">{fmt(post.data.date)}</span>
+      <!-- latest github (hidden if GitHub refused the build-time request) -->
+      {latest.length > 0 && (
+        <>
+          <p class="term-cmd">git log --all-repos --latest 5</p>
+          <div class="term-out">
+            {latest.map((r) => (
+              <a href={r.url} target="_blank" rel="noopener noreferrer" class={rowCls}>
+                <span class="font-medium text-fg group-hover:text-accent-fg transition-colors">{r.name}</span>
+                <span class="col-span-2 sm:col-span-1 row-start-2 sm:row-start-auto min-w-0">{r.desc || '—'}</span>
+                <span class="col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto justify-self-end text-xs tabular-nums">
+                  {r.language ? `${r.language.toLowerCase()} · ` : ''}{ago(r.pushed)}
+                </span>
+              </a>
+            ))}
+            <a href={`https://github.com/${SITE.githubUser}?tab=repositories`} target="_blank" rel="noopener noreferrer"
+               class="mt-1 inline-block text-xs hover:text-fg transition-colors">→ all repos on github</a>
+          </div>
+        </>
+      )}
+
+      <!-- writing -->
+      <p class="term-cmd">ls -t blog/</p>
+      <div class="term-out">
+        {posts.length === 0 ? <p>(empty)</p> : posts.map((post) => (
+          <a href={`/blog/${post.id}`} class="group -mx-2 flex items-baseline gap-3 rounded px-2 py-1 hover:bg-bg transition-colors">
+            <span class="shrink-0 text-xs tabular-nums">{ymd(post.data.date)}</span>
+            <span class="min-w-0 text-fg group-hover:text-accent-fg transition-colors">{post.data.title}</span>
           </a>
         ))}
       </div>
-    )}
+
+      <!-- contact -->
+      <p class="term-cmd">cat contact.txt</p>
+      <div class="term-out">
+        <p>{'email'.padEnd(10, ' ')}<a href={`mailto:${SITE.email}`} class="text-accent-fg hover:underline underline-offset-4">{SITE.email}</a></p>
+        {LINKS.filter((l) => !l.href.startsWith('mailto:')).map((l) => (
+          <p>{l.label.toLowerCase().padEnd(10, ' ')}<a href={l.href} target="_blank" rel="noopener noreferrer" class="text-fg hover:text-accent-fg transition-colors">{l.href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a></p>
+        ))}
+        {DOTFILES.href && <p>{'dotfiles'.padEnd(10, ' ')}<a href={DOTFILES.href} target="_blank" rel="noopener noreferrer" class="text-fg hover:text-accent-fg">{DOTFILES.desc}</a></p>}
+      </div>
+
+      <p class="term-cmd m-0"><span class="term-cursor" aria-hidden="true"></span></p>
+    </div>
   </section>
 </BaseLayout>

@@ -14,28 +14,27 @@ const { Content } = await render(project);
 const d = project.data;
 ---
 <BaseLayout title={`${d.name} — ${SITE.name}`} description={d.description}>
-  <a href="/" class="mb-8 inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg transition-colors">
+  <a href="/" class="mb-10 inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg transition-colors">
     <ArrowLeft size={13} /> projects
   </a>
 
   <article>
-    <header class="mb-8">
-      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 class="text-xl font-semibold">{d.name}</h1>
-        {(d.status || d.private) && (
-          <span class="rounded border border-border px-1.5 py-px text-[0.65rem] text-fg-muted">{d.status ?? 'private'}</span>
-        )}
-      </div>
-      <p class="mt-2 text-sm text-fg-muted leading-relaxed">{d.description}</p>
+    <header class="mb-10 border-b border-border pb-8">
+      <p class="mb-4 flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest text-accent-fg">
+        <span>project</span>
+        {(d.status || d.private) && <span class="rounded border border-border px-1.5 py-px normal-case tracking-normal text-fg-muted">{d.status ?? 'private'}</span>}
+      </p>
+      <h1 class="editorial-title">{d.name}</h1>
+      <p class="editorial-dek mt-4">{d.description}</p>
       {d.stack.length > 0 && (
-        <ul class="mt-4 flex flex-wrap gap-1.5" aria-label="Tech stack">
+        <ul class="mt-6 flex flex-wrap gap-1.5" aria-label="Tech stack">
           {d.stack.map((s) => (
             <li class="rounded-md border border-border bg-bg-subtle px-2 py-0.5 text-xs text-fg-muted">{s}</li>
           ))}
         </ul>
       )}
       {d.links.length > 0 && (
-        <div class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <div class="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {d.links.map((l) => (
             <a href={l.href} target="_blank" rel="noopener noreferrer"
                class="inline-flex items-center gap-1 text-accent-fg hover:underline underline-offset-4">
@@ -45,7 +44,7 @@ const d = project.data;
         </div>
       )}
     </header>
-    <div class="prose text-sm">
+    <div class="editorial">
       <Content />
     </div>
   </article>

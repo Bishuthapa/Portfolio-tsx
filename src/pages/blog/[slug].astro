@@ -1,45 +1,64 @@
 ---
+// Blog post: editorial layout — big serif headline, italic dek, serif body.
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection, render } from 'astro:content';
 import { ArrowLeft } from 'lucide-astro';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog', ({ data }) => !data.draft);
-  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+  const posts = (await getCollection('blog', ({ data }) => !data.draft))
+    .sort((a, b) => a.data.date.getTime() - b.data.date.getTime());
+  return posts.map((post, i) => ({ params: { slug: post.id }, props: { post, prev: posts[i - 1], next: posts[i + 1] } }));
 }
 
-const { post } = Astro.props;
+const { post, prev, next } = Astro.props;
 const { Content } = await render(post);
 
-// crude reading time — improvement over source: reader sees length up front
 const words = post.body?.split(/\s+/).length ?? 0;
 const mins = Math.max(1, Math.round(words / 200));
 
 const fmt = (d: Date) =>
-  d.toLocaleDateString('en-US', { day: '2-digit', month: 'long', year: 'numeric' });
+  d.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
 ---
 <BaseLayout title={`${post.data.title} — Bishesh Thapa`} description={post.data.description} type="article">
-  <a href="/blog" class="mb-8 inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg transition-colors">
-    <ArrowLeft size={13} /> back
+  <a href="/blog" class="mb-10 inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg transition-colors">
+    <ArrowLeft size={13} /> all writing
   </a>
 
   <article>
-    <header class="mb-8">
-      <h1 class="text-xl font-semibold leading-snug">{post.data.title}</h1>
-      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
+    <header class="mb-10 border-b border-border pb-8">
+      {post.data.tags.length > 0 && (
+        <p class="mb-4 text-xs uppercase tracking-widest text-accent-fg">{post.data.tags.join(' · ')}</p>
+      )}
+      <h1 class="editorial-title">{post.data.title}</h1>
+      <p class="editorial-dek mt-4">{post.data.description}</p>
+      <div class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
+        <span>Bishesh Thapa</span>
+        <span>·</span>
         <time datetime={post.data.date.toISOString()}>{fmt(post.data.date)}</time>
         <span>·</span>
         <span>{mins} min read</span>
-        {post.data.tags.length > 0 && (
-          <>
-            <span>·</span>
-            <span>{post.data.tags.map((t) => `#${t}`).join(' ')}</span>
-          </>
-        )}
       </div>
     </header>
-    <div class="prose text-sm">
+
+    <div class="editorial">
       <Content />
     </div>
   </article>
+
+  {(prev || next) && (
+    <nav class="mt-16 grid grid-cols-1 gap-3 border-t border-border pt-6 sm:grid-cols-2" aria-label="More writing">
+      {prev ? (
+        <a href={`/blog/${prev.id}`} class="group rounded-md border border-border p-4 hover:bg-bg-subtle transition-colors">
+          <span class="text-xs text-fg-muted">← older</span>
+          <span class="mt-1 block font-[family-name:var(--font-serif)] text-lg leading-snug group-hover:text-accent-fg">{prev.data.title}</span>
+        </a>
+      ) : <span />}
+      {next && (
+        <a href={`/blog/${next.id}`} class="group rounded-md border border-border p-4 sm:text-right hover:bg-bg-subtle transition-colors">
+          <span class="text-xs text-fg-muted">newer →</span>
+          <span class="mt-1 block font-[family-name:var(--font-serif)] text-lg leading-snug group-hover:text-accent-fg">{next.data.title}</span>
+        </a>
+      )}
+    </nav>
+  )}
 </BaseLayout>
