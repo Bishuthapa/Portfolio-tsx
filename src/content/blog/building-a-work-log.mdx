@@ -1,0 +1,45 @@
+---
+title: "Building a work log"
+date: 2026-11-26
+description: "Turning six months of daily notes and git history into a private, searchable journal — one post per piece of work."
+tags: ["astro", "notes"]
+---
+
+Six months of work had ended up in three places: a plain-text file of end-of-day notes, the
+git history, and my head. None of them answered simple questions like "when did I fix that?" or
+"what is still open?". So I built a work log.
+
+## One file per piece of work
+
+Every sprint fix, feature, report and review is its own Markdown file, named
+`YYYY-MM-DD_short-subject.md`, with the same headings each time:
+
+- **the problem**: what the user actually saw
+- **root cause**
+- **how it was fixed**
+- **commits**: hash, date, and whether it reached the main branch
+- **PR** and **notes**
+
+The dates come from the first and last commit, not from memory. If a date or a detail
+couldn't be found, the file says *unknown* rather than guessing.
+
+## The site
+
+The log is just a folder of Markdown files. On top of it sits a small Astro site with the
+same stack as this one (Astro, Tailwind, Geist Mono):
+
+- a **custom content loader** reads the Markdown files where they already live. There's no copy
+  step, and `astro dev` reloads when a note changes
+- **home**: totals, modules, and a commits-per-month bar chart
+- **posts**: every entry, with search and category and status filters kept in the URL
+- **timeline**: month by month, oldest first
+- **open**: what is still unfinished
+
+The whole thing is static: around 120 pages build in a few seconds and load instantly.
+
+## What I got out of it
+
+Writing "root cause" in plain words for every fix was the useful part. It shows which bugs
+were really the same bug, and it makes the next status update take minutes, not an evening.
+
+The log itself stays private. This post is just how it's built.
