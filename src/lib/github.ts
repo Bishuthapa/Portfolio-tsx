@@ -32,3 +32,35 @@ export async function getStars(repos: (string | null)[]): Promise<StarMap> {
 
   return { ...cache };
 }
+
+// Most recently pushed public repos (forks/archived skipped), fetched once at build.
+// Returns [] when GitHub refuses (rate limit / offline) so the section just hides.
+export type Repo = { name: string; desc: string; url: string; language: string | null; stars: number; pushed: string };
+
+export async function getLatestRepos(user: string, limit = 5): Promise<Repo[]> {
+  const token = import.meta.env.GITHUB_TOKEN;
+  try {
+    const res = await fetch(`https://api.github.com/users/${user}/repos?sort=pushed&per_page=30&type=owner`, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'bishesh-portfolio',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (!res.ok) return [];
+    const data: any[] = await res.json();
+    return data
+      .filter((r) => !r.fork && !r.archived && r.name.toLowerCase() !== user.toLowerCase())
+      .slice(0, limit)
+      .map((r) => ({
+        name: r.name,
+        desc: r.description ?? '',
+        url: r.html_url,
+        language: r.language,
+        stars: r.stargazers_count ?? 0,
+        pushed: r.pushed_at,
+      }));
+  } catch {
+    return [];
+  }
+}

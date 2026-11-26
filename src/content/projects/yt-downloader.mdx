@@ -1,0 +1,28 @@
+---
+name: yt-downloader
+description: "Minimal video downloader built on yt-dlp — paste a link, get the best quality video and audio."
+stack: ["Python", "yt-dlp", "FFmpeg"]
+links:
+  - { label: "source on github", href: "https://github.com/Bishuthapa/youtube-video-downloader" }
+---
+
+A small Python script around **yt-dlp**: run it, paste a video URL, and it downloads the best available
+quality into a `downloadedVideos` folder.
+
+## Features
+
+- Best available quality, with video and audio merged by FFmpeg
+- Shows download progress as it runs
+- Creates the output folder automatically
+- Works with any site yt-dlp supports: YouTube, Vimeo and many more
+
+## Run it
+
+```bash
+pip install yt-dlp
+python video.py
+# Enter video URL: https://www.youtube.com/watch?v=...
+```
+
+The README also explains how to find a video's direct `.mp4` or `.m3u8` link with the browser's
+Network tab, for sites yt-dlp doesn't know about. DRM-protected videos can't be downloaded.

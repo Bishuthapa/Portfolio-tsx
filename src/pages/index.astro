@@ -2,11 +2,20 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import { getCollection } from 'astro:content';
-import { getStars } from '../lib/github';
+import { getStars, getLatestRepos } from '../lib/github';
 import { SITE, BIO, PROJECTS, DOTFILES } from '../config';
-import { ArrowUpRight } from 'lucide-astro';
+import { ArrowUpRight, Star } from 'lucide-astro';
 
-const stars = await getStars(PROJECTS.map((p) => p.repo));
+const [stars, latest] = await Promise.all([
+  getStars(PROJECTS.map((p) => p.repo)),
+  getLatestRepos(SITE.githubUser, 5),
+]);
+const ago = (iso: string) => {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (days < 1) return 'today';
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).toLowerCase();
+};
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft))
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
@@ -37,7 +46,35 @@ const fmt = (d: Date) =>
     </div>
   </section>
 
+  <!-- Latest on GitHub (build-time; hidden if GitHub refuses the request) -->
+  {latest.length > 0 && (
+  <section class="mb-14">
+    <div class="mb-3 flex items-baseline justify-between">
+      <h2 class="text-xs uppercase tracking-widest text-fg-muted">latest on github</h2>
+      <a href={`https://github.com/${SITE.githubUser}?tab=repositories`} target="_blank" rel="noopener noreferrer"
+         class="text-xs text-fg-muted hover:text-fg transition-colors">all repos →</a>
+    </div>
+    <div>
+      {latest.map((r) => (
+        <a href={r.url} target="_blank" rel="noopener noreferrer"
+           class="group flex items-start sm:items-baseline justify-between gap-3 border-b border-border/60 py-2.5 -mx-2 px-2 rounded-md hover:bg-bg-subtle transition-colors">
+          <span class="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2">
+            <span class="font-medium text-fg group-hover:text-accent-fg transition-colors shrink-0">{r.name}</span>
+            {r.desc && <span class="text-fg-muted text-sm sm:truncate">{r.desc}</span>}
+          </span>
+          <span class="flex items-center gap-2 shrink-0 pt-0.5 sm:pt-0 text-xs text-fg-muted tabular-nums">
+            {r.language && <span class="hidden sm:inline">{r.language.toLowerCase()}</span>}
+            {r.stars > 0 && <span class="inline-flex items-center gap-0.5"><Star size={12} /> {r.stars}</span>}
+            <span>{ago(r.pushed)}</span>
+          </span>
+        </a>
+      ))}
+    </div>
+  </section>
+  )}
+
   <!-- Dotfiles -->
+  {DOTFILES.href && (
   <section class="mb-14">
     <h2 class="mb-3 text-xs uppercase tracking-widest text-fg-muted">dotfiles</h2>
     <a href={DOTFILES.href} target="_blank" rel="noopener noreferrer"
@@ -47,6 +84,7 @@ const fmt = (d: Date) =>
       <ArrowUpRight size={13} class="opacity-0 group-hover:opacity-100 transition-opacity" />
     </a>
   </section>
+  )}
 
   <!-- Writing -->
   <section>

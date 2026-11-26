@@ -1,0 +1,27 @@
+---
+name: erp
+description: "Multi-tenant ERP platform — .NET 10 API + Vue 3. Day job; the code is private."
+stack: [".NET 10", "ASP.NET Core", "EF Core", "Dapper", "SQL Server", "Vue 3", "TypeScript", "PrimeVue", "Pinia"]
+status: "private · 2026–now"
+private: true
+---
+
+I work full-stack on a multi-tenant ERP: one system serving many companies, each with its own
+offices, users, roles and data, all kept strictly apart.
+
+## What I build
+
+- **New modules end to end**: database, stored procedures, API, screens, tests and the user manual
+- **Business reports** with filters, drill-down, and Excel / PDF export
+- **Workflows with approvals**: draft → submit → approve, with who did what and when
+- **Role-based permissions** enforced on both the server and the screen
+- **Fixes for real user issues**, usually by finding the root cause in the data rather than patching the screen
+
+## How I work on it
+
+- Read the existing stored procedure or legacy code before writing anything new
+- Every write is scoped to the tenant and the user's office
+- Money and quantities follow one rounding standard; dates respect the company calendar (BS / AD) and timezone
+- Every change gets automated tests (xUnit, Vitest, Playwright) and a review before it merges
+
+The code isn't public, so there's no link. Happy to talk through any of it.

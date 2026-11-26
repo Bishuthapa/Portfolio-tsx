@@ -3,24 +3,32 @@ import { Star, ArrowUpRight } from 'lucide-astro';
 import type { Project } from '../config';
 interface Props { project: Project; stars: number; }
 const { project, stars } = Astro.props;
-const external = project.href.startsWith('http');
+const external = !!project.href?.startsWith('http');
+// A project with no public link renders as a plain row with a "private" tag.
+const Tag = project.href ? 'a' : 'div';
+const tag = project.tag ?? (project.href ? null : 'private');
 ---
-<a
-  href={project.href}
+<Tag
+  href={project.href ?? undefined}
   target={external ? '_blank' : undefined}
   rel={external ? 'noopener noreferrer' : undefined}
-  class="group flex items-baseline justify-between gap-3 border-b border-border/60 py-2.5 -mx-2 px-2 rounded-md hover:bg-bg-subtle transition-colors"
+  class:list={[
+    'group flex items-start sm:items-baseline justify-between gap-3 border-b border-border/60 py-2.5 -mx-2 px-2 rounded-md',
+    project.href && 'hover:bg-bg-subtle transition-colors',
+  ]}
 >
-  <span class="flex items-baseline gap-2 min-w-0">
-    <span class="font-medium text-fg group-hover:text-accent-fg transition-colors shrink-0">{project.name}</span>
-    <span class="text-fg-muted text-sm truncate">{project.desc}</span>
+  <!-- Phone: description wraps under the name. sm+: one line, truncated. -->
+  <span class="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2">
+    <span class:list={['font-medium text-fg shrink-0', project.href && 'group-hover:text-accent-fg transition-colors']}>{project.name}</span>
+    <span class="text-fg-muted text-sm sm:truncate">{project.desc}</span>
   </span>
-  <span class="flex items-center gap-2 shrink-0 text-xs text-fg-muted">
+  <span class="flex items-center gap-2 shrink-0 pt-0.5 sm:pt-0 text-xs text-fg-muted">
     {stars >= 0 && (
       <span class="inline-flex items-center gap-0.5" title={`${stars} stars`}>
         <Star size={12} /> {stars}
       </span>
     )}
-    <ArrowUpRight size={13} class="opacity-0 group-hover:opacity-100 transition-opacity" />
+    {tag && <span class="rounded border border-border px-1.5 py-px text-[0.65rem]">{tag}</span>}
+    {project.href && <ArrowUpRight size={13} class="hidden sm:block opacity-0 group-hover:opacity-100 transition-opacity" />}
   </span>
-</a>
+</Tag>

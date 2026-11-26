@@ -92,3 +92,8 @@ a { color: inherit; text-decoration: none; }
   padding-left: 1rem;
   color: var(--fg-muted);
 }
+
+/* Tables inside posts / project pages */
+.prose table { width: 100%; border-collapse: collapse; font-size: 0.85em; display: block; overflow-x: auto; }
+.prose th, .prose td { text-align: left; padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.prose th { color: var(--fg-muted); font-weight: 500; }

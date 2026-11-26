@@ -10,7 +10,7 @@ export const SITE = {
   description:
     'Full-stack engineer. I build ERP systems, developer tools, and things that stay out of the way.',
   email: 'bishuthapa570@gmail.com',
-  url: 'https://bishesh-thapa.com.np', // TODO: match astro.config.mjs site
+  url: 'https://bishesh-thapa.com.np', // keep in sync with `site` in astro.config.mjs
 } as const;
 
 export const BIO = [
@@ -30,25 +30,32 @@ export const NAV = [
 // -----------------------------------------------------------------------------
 // Projects. `repo` = "owner/name" (enables live star count). `href` = link target.
 // Set repo to null for non-GitHub projects (no star badge fetched).
+// Set href to null for a project with no public link (shown with a "private" tag unless `tag` says otherwise).
+// '/projects/<name>' links to its detail page in src/content/projects/<name>.mdx.
 // -----------------------------------------------------------------------------
 export type Project = {
   name: string;
   desc: string;
-  href: string;
+  href: string | null;
   repo: string | null;
+  tag?: string; // small label beside the row, e.g. 'private' or 'wip'
 };
 
 export const PROJECTS: Project[] = [
-  { name: 'erp',   desc: 'multi-tenant ERP platform — .NET 10 + Vue 3',      href: 'https://github.com/Bishuthapa', repo: null },
-  { name: 'esewa-gateway', desc: 'eSewa payment gateway integration for .NET',       href: 'https://github.com/Bishuthapa/Esewa-gateway-integration', repo: 'Bishuthapa/Esewa-gateway-integration' },
-  { name: 'videotrimmer', desc: 'browser-side video trimming, zero upload',          href: 'https://github.com/Bishuthapa/videotrimer', repo: 'Bishuthapa/videotrimer' },
-  { name: 'yt-downloader', desc: 'minimal youtube video downloader',                 href: 'https://github.com/Bishuthapa/youtube-video-downloader', repo: 'Bishuthapa/youtube-video-downloader' },
+  { name: 'office-in-a-box', desc: 'a whole small-office network as code — ansible + vagrant', href: '/projects/office-in-a-box', repo: 'Bishuthapa/office-in-a-box', tag: 'wip' },
+  { name: 'erp',   desc: 'multi-tenant ERP platform — .NET 10 + Vue 3',      href: '/projects/erp', repo: null, tag: 'private' },
+  { name: 'esewa-gateway', desc: 'eSewa payment gateway integration for .NET',       href: '/projects/esewa-gateway', repo: 'Bishuthapa/Esewa-gateway-integration' },
+  { name: 'videotrimmer', desc: 'browser-side video trimming, zero upload',          href: null, repo: null } /* github.com/Bishuthapa/videotrimer returns 404 (private, renamed or deleted?) */,
+  { name: '3knot', desc: 'video sharing platform — vite + react + typescript', href: 'https://3-knot.vercel.app', repo: null }, /* www.3knot.com.np did not resolve on 2026-11-26; using the vercel url */
+  { name: '2d-rpg', desc: 'web-based 2D RPG game — kaboom.js', href: null, repo: null, tag: 'wip' },
+  { name: 'work-log', desc: 'private dev journal — astro site built from markdown work notes', href: '/blog/building-a-work-log', repo: null },
+  { name: 'yt-downloader', desc: 'minimal youtube video downloader',                 href: '/projects/yt-downloader', repo: 'Bishuthapa/youtube-video-downloader' },
   { name: 'bishu.xyz',    desc: 'this site\'s scrappy predecessor',                  href: 'https://github.com/Bishuthapa', repo: null },
-  // TODO: replace/extend with your real repos. repo="owner/name" turns on live stars.
 ];
 
-export const DOTFILES = {
-  href: 'https://github.com/Bishuthapa/dotfiles',
+// href null hides the dotfiles section (github.com/Bishuthapa/dotfiles returns 404 — set it back once the repo is public)
+export const DOTFILES: { href: string | null; desc: string } = {
+  href: null,
   desc: 'shell, editor, and desktop config',
 };
 

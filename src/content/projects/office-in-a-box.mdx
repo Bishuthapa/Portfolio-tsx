@@ -1,0 +1,40 @@
+---
+name: office-in-a-box
+description: "A complete small-office network — DNS, DHCP, web, proxy, mail, file, print, monitoring, firewall — on VirtualBox VMs, configured entirely with Ansible."
+stack: ["Ansible", "Vagrant", "VirtualBox", "Rocky Linux 9", "BIND", "Kea DHCP", "Apache", "Postfix", "Samba", "Nagios", "nftables"]
+status: "in progress"
+links:
+  - { label: "source on github", href: "https://github.com/Bishuthapa/office-in-a-box" }
+---
+
+A whole office network as code. One command builds every server from nothing, and one more proves it works.
+
+## The network
+
+Nine VMs on a private `office.lab` network (10.10.0.0/24):
+
+| VM | Role |
+|---|---|
+| `gw01` | router, NAT, firewall, Squid proxy |
+| `dns01` / `dns02` | BIND primary + secondary, Kea DHCP |
+| `web01` | Apache name- and IP-based virtual hosts |
+| `mail01` | Postfix, Dovecot, SpamAssassin |
+| `files01` | Samba, vsftpd, CUPS printing, LVM disk |
+| `mon01` | Nagios Core, central logs |
+| `ctl01` | the Ansible control node |
+| `client01` | an Ubuntu "employee laptop" to test from |
+
+## How it works
+
+- **Vagrant** creates the VMs and the internal network.
+- **Ansible** runs from inside `ctl01`, so the host OS doesn't matter. There is one role per service.
+- `tests/smoke.sh` checks the whole office end to end: DNS answers, DHCP leases, mail flows and shares mount.
+
+```bash
+vagrant up ctl01 && vagrant up
+vagrant ssh ctl01 -c "cd /vagrant/ansible && ansible-playbook site.yml && bash /vagrant/tests/smoke.sh"
+```
+
+## Status
+
+Being built phase by phase from the repo's roadmap. Each service also gets a one-page write-up in `docs/`.

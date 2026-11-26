@@ -1,0 +1,52 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection, render } from 'astro:content';
+import { ArrowLeft, ArrowUpRight } from 'lucide-astro';
+import { SITE } from '../../config';
+
+export async function getStaticPaths() {
+  const projects = await getCollection('projects');
+  return projects.map((p) => ({ params: { slug: p.id }, props: { project: p } }));
+}
+
+const { project } = Astro.props;
+const { Content } = await render(project);
+const d = project.data;
+---
+<BaseLayout title={`${d.name} — ${SITE.name}`} description={d.description}>
+  <a href="/" class="mb-8 inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg transition-colors">
+    <ArrowLeft size={13} /> projects
+  </a>
+
+  <article>
+    <header class="mb-8">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 class="text-xl font-semibold">{d.name}</h1>
+        {(d.status || d.private) && (
+          <span class="rounded border border-border px-1.5 py-px text-[0.65rem] text-fg-muted">{d.status ?? 'private'}</span>
+        )}
+      </div>
+      <p class="mt-2 text-sm text-fg-muted leading-relaxed">{d.description}</p>
+      {d.stack.length > 0 && (
+        <ul class="mt-4 flex flex-wrap gap-1.5" aria-label="Tech stack">
+          {d.stack.map((s) => (
+            <li class="rounded-md border border-border bg-bg-subtle px-2 py-0.5 text-xs text-fg-muted">{s}</li>
+          ))}
+        </ul>
+      )}
+      {d.links.length > 0 && (
+        <div class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {d.links.map((l) => (
+            <a href={l.href} target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1 text-accent-fg hover:underline underline-offset-4">
+              {l.label} <ArrowUpRight size={13} />
+            </a>
+          ))}
+        </div>
+      )}
+    </header>
+    <div class="prose text-sm">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>
