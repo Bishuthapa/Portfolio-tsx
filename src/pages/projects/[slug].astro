@@ -12,8 +12,18 @@ export async function getStaticPaths() {
 const { project } = Astro.props;
 const { Content } = await render(project);
 const d = project.data;
+const repo = d.links.find((l) => l.href.includes('github.com'))?.href;
+const projectLd = {
+  '@type': repo ? 'SoftwareSourceCode' : 'CreativeWork',
+  name: d.name,
+  description: d.description,
+  url: new URL(`/projects/${project.id}`, Astro.site).href,
+  keywords: d.stack.join(', '),
+  ...(repo ? { codeRepository: repo } : {}),
+  author: { '@type': 'Person', name: SITE.name, url: Astro.site?.href },
+};
 ---
-<BaseLayout title={`${d.name} — ${SITE.name}`} description={d.description}>
+<BaseLayout title={`${d.name} — ${SITE.name}`} description={d.description} jsonLd={[projectLd]}>
   <a href="/" class="mb-10 inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg transition-colors">
     <ArrowLeft size={13} /> projects
   </a>

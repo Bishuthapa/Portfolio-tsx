@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bishesh-thapa.com.np/sitemap-index.xml
+Sitemap: https://www.bishesh-thapa.com.np/sitemap-index.xml

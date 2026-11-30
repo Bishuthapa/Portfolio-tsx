@@ -4,21 +4,57 @@ import { ClientRouter } from 'astro:transitions';
 import ThemeScript from '../components/ThemeScript.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { SITE } from '../config';
+import { SITE, LINKS } from '../config';
 
 interface Props {
   title?: string;
   description?: string;
   type?: 'website' | 'article';
+  /** keep page out of search results (404, thin utility pages) */
+  noindex?: boolean;
+  /** article publish date, for og + JSON-LD */
+  published?: Date;
+  /** extra JSON-LD objects for this page */
+  jsonLd?: Record<string, unknown>[];
 }
 const {
   title = SITE.title,
   description = SITE.description,
   type = 'website',
+  noindex = false,
+  published,
+  jsonLd = [],
 } = Astro.props;
 
-const canonical = new URL(Astro.url.pathname, Astro.site ?? SITE.url).href;
-const ogImage = new URL('/og.png', Astro.site ?? SITE.url).href;
+const base = Astro.site ?? new URL(SITE.url);
+// strip any trailing slash (except root) so canonical matches the served URL exactly
+// (build.format 'file' makes the home page's pathname '/index.html')
+const path =
+  Astro.url.pathname
+    .replace(/\.html$/, '')
+    .replace(/(^|\/)index$/, '$1')
+    .replace(/(.)\/$/, '$1') || '/';
+const canonical = new URL(path, base).href;
+const ogImage = new URL('/og.png', base).href;
+
+const person = {
+  '@type': 'Person',
+  '@id': new URL('/#person', base).href,
+  name: SITE.name,
+  url: base.href,
+  jobTitle: 'Full-stack engineer',
+  sameAs: LINKS.filter((l) => l.href.startsWith('http')).map((l) => l.href),
+};
+const isHome = path === '/';
+const ld = [
+  ...(isHome
+    ? [
+        { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: base.href, author: { '@id': person['@id'] } },
+        { '@context': 'https://schema.org', ...person, description },
+      ]
+    : []),
+  ...jsonLd.map((o) => ({ '@context': 'https://schema.org', ...o })),
+];
 ---
 <!doctype html>
 <html lang="en">
@@ -30,14 +66,22 @@ const ogImage = new URL('/og.png', Astro.site ?? SITE.url).href;
 
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
+    <meta name="author" content={SITE.name} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
 
     <!-- OpenGraph -->
     <meta property="og:type" content={type} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={SITE.title} />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
@@ -46,6 +90,8 @@ const ogImage = new URL('/og.png', Astro.site ?? SITE.url).href;
 
     <link rel="alternate" type="application/rss+xml" title={SITE.name} href="/blog.rss" />
     <link rel="alternate" type="application/json"    title={SITE.name} href="/feed.json" />
+
+    {ld.map((o) => <script type="application/ld+json" set:html={JSON.stringify(o)} />)}
 
     <ThemeScript />
     <ClientRouter />

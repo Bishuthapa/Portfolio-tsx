@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/blog/hello-world", "destination": "/blog", "permanent": true },
+    { "source": "/blog/keeping-it-minimal", "destination": "/blog", "permanent": true },
+    { "source": "/projects", "destination": "/", "permanent": true },
+    { "source": "/uses", "destination": "/use", "permanent": true },
+    { "source": "/resume", "destination": "/resume.pdf", "permanent": true },
+    { "source": "/favicon.ico", "destination": "/favicon.svg", "permanent": true },
+    { "source": "/rss.xml", "destination": "/blog.rss", "permanent": true }
+  ],
+  "headers": [
+    {
+      "source": "/_astro/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ export async function GET(context: APIContext) {
 ${PROJECTS.map((p) => `- ${p.name}: ${p.desc}${p.href ? ` (${p.href.startsWith('/') ? base + p.href : p.href})` : ''}`).join('\n')}
 
 ## Writing
-${posts.map((p) => `- ${p.data.title}: ${base}/blog/${p.id}/`).join('\n') || '- (no posts yet)'}
+${posts.map((p) => `- ${p.data.title}: ${base}/blog/${p.id}`).join('\n') || '- (no posts yet)'}
 `;
 
   return new Response(body, {

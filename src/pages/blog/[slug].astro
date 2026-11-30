@@ -16,10 +16,22 @@ const { Content } = await render(post);
 const words = post.body?.split(/\s+/).length ?? 0;
 const mins = Math.max(1, Math.round(words / 200));
 
+const postLd = {
+  '@type': 'BlogPosting',
+  headline: post.data.title,
+  description: post.data.description,
+  datePublished: post.data.date.toISOString(),
+  keywords: post.data.tags.join(', '),
+  wordCount: words,
+  url: new URL(`/blog/${post.id}`, Astro.site).href,
+  image: new URL('/og.png', Astro.site).href,
+  author: { '@type': 'Person', name: 'Bishesh Thapa', url: Astro.site?.href },
+};
+
 const fmt = (d: Date) =>
   d.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
 ---
-<BaseLayout title={`${post.data.title} — Bishesh Thapa`} description={post.data.description} type="article">
+<BaseLayout title={`${post.data.title} — Bishesh Thapa`} description={post.data.description} type="article" published={post.data.date} jsonLd={[postLd]}>
   <a href="/blog" class="mb-10 inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg transition-colors">
     <ArrowLeft size={13} /> all writing
   </a>

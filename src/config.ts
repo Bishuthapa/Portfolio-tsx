@@ -10,7 +10,7 @@ export const SITE = {
   description:
     'Full-stack engineer. I build ERP systems, developer tools, and things that stay out of the way.',
   email: 'bishuthapa570@gmail.com',
-  url: 'https://bishesh-thapa.com.np', // keep in sync with `site` in astro.config.mjs
+  url: 'https://www.bishesh-thapa.com.np', // keep in sync with `site` in astro.config.mjs. Vercel serves www as primary (apex 308s to www)
 } as const;
 
 export const BIO = [

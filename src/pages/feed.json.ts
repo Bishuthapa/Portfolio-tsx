@@ -14,8 +14,8 @@ export async function GET(context: APIContext) {
     feed_url: `${base}/feed.json`,
     description: SITE.description,
     items: posts.map((post) => ({
-      id: `${base}/blog/${post.id}/`,
-      url: `${base}/blog/${post.id}/`,
+      id: `${base}/blog/${post.id}`,
+      url: `${base}/blog/${post.id}`,
       title: post.data.title,
       summary: post.data.description,
       date_published: post.data.date.toISOString(),
