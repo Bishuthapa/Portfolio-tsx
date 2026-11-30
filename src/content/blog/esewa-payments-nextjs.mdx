@@ -1,0 +1,320 @@
+---
+title: "eSewa payments in Next.js, including the part most examples skip"
+date: 2026-11-30
+description: "Integrating eSewa ePay v2 in a Next.js App Router app: signing the request, posting the form, and verifying the payment on the server before you trust it."
+tags: ["nextjs", "payments", "esewa"]
+---
+
+eSewa is the wallet most people in Nepal pay with, so sooner or later a web app here needs it.
+I built a small [Next.js integration](https://github.com/Bishuthapa/Esewa-gateway-integration)
+to learn the flow. The first version had the same gap as most examples online: when eSewa
+redirected back to the success page, the app believed it.
+
+This post walks through the whole flow on eSewa's **ePay v2** API, with the code from that repo,
+and then adds the part it was missing: checking the payment on the server before marking anything
+as paid. The signing and verification code below was checked against eSewa's sandbox.
+
+## How the flow works
+
+1. Your server builds the payment fields and signs three of them with a secret key.
+2. The browser **POSTs a form** to eSewa with those fields. It's a form post, not an API call,
+   because the customer has to land on eSewa's login page.
+3. The customer logs in and confirms.
+4. eSewa redirects to your `success_url` with the result in a `data` query parameter, or to your
+   `failure_url` if the payment failed, was cancelled or is still pending.
+5. Your server checks that result, and asks eSewa's status API, before fulfilling the order.
+
+Steps 1 to 4 are what most tutorials cover. Step 5 is what stops someone from typing a "success"
+URL into their address bar.
+
+## Setup
+
+These are the sandbox values from eSewa's developer docs. In production, eSewa gives you your own
+product code and secret key.
+
+```bash
+# .env.local
+ESEWA_BASE_URL=https://rc-epay.esewa.com.np      # production: https://epay.esewa.com.np
+ESEWA_STATUS_URL=https://rc.esewa.com.np         # production: https://esewa.com.np
+ESEWA_MERCHANT_ID=EPAYTEST                       # the "product_code"
+ESEWA_SECRET_KEY=8gBm/:&EnhH.1/q
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+One trap here: the docs print the key inside parentheses, as `8gBm/:&EnhH.1/q(`. The `(` is not
+part of the key. With it, the sandbox answers `ES104 Invalid payload signature`. Also, the example
+signatures printed in the docs don't match this key, so don't use them to test your code. Post
+to the sandbox and see whether it accepts the request instead.
+
+To pay in the sandbox, log in with eSewa ID `9711111111`, password `Nepal@123` and token
+`123456`.
+
+## Signing
+
+eSewa wants an HMAC-SHA256 of the signed fields, base64-encoded. The message is
+`name=value` pairs joined with commas, in the order given in `signed_field_names`:
+
+```text
+total_amount=113.00,transaction_uuid=2f1c...,product_code=EPAYTEST
+```
+
+The repo uses `crypto-js` for this. On the server, Node's built-in `crypto` does the same job
+without a dependency:
+
+```ts
+// src/lib/esewa/signature.ts
+import { createHmac } from 'node:crypto';
+
+export function signFields(fields: Record<string, string>, names: string[]): string {
+  const secret = process.env.ESEWA_SECRET_KEY;
+  if (!secret) throw new Error('Missing ESEWA_SECRET_KEY');
+
+  const message = names.map((name) => `${name}=${fields[name]}`).join(',');
+  return createHmac('sha256', secret).update(message).digest('base64');
+}
+```
+
+Taking the field names as a list means the same function signs the request and checks the
+response. The two use different fields.
+
+## Starting a payment
+
+The `initiate` route validates the amount, adds 13% VAT, signs the request and returns everything
+the browser needs. This is the repo's route, slightly trimmed:
+
+```ts
+// src/app/api/payment/initiate/route.ts
+import { NextResponse } from 'next/server';
+import { v4 as uuidv4 } from 'uuid';
+import { signFields } from '@/lib/esewa/signature';
+
+export async function POST(req: Request) {
+  const { amount } = await req.json();
+  const base = Number(amount);
+  if (!Number.isFinite(base) || base < 1) {
+    return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
+  }
+
+  const tax = Number((base * 0.13).toFixed(2));
+  const total = Number((base + tax).toFixed(2));
+
+  const params = {
+    amount: base.toFixed(2),
+    tax_amount: tax.toFixed(2),
+    product_service_charge: '0.00',
+    product_delivery_charge: '0.00',
+    total_amount: total.toFixed(2),
+    transaction_uuid: uuidv4(),
+    product_code: process.env.ESEWA_MERCHANT_ID!,
+    success_url: `${process.env.NEXT_PUBLIC_APP_URL}/success`,
+    failure_url: `${process.env.NEXT_PUBLIC_APP_URL}/failure`,
+    signed_field_names: 'total_amount,transaction_uuid,product_code',
+  };
+  const signature = signFields(params, params.signed_field_names.split(','));
+
+  // Save the order as PENDING here, keyed by transaction_uuid, with the total you expect.
+  // The success page will need it.
+
+  return NextResponse.json({
+    paymentUrl: `${process.env.ESEWA_BASE_URL}/api/epay/main/v2/form`,
+    params: { ...params, signature },
+  });
+}
+```
+
+Two details matter here, and the sandbox enforces both:
+
+- **Sign the exact string you send.** If you sign `total_amount=113` but post `113.00`, eSewa
+  rejects the request with `ES104 Invalid payload signature`. Format each amount once with
+  `toFixed(2)` and use that string in both places.
+- **The amounts must add up.** `total_amount` has to equal `amount + tax_amount +
+  product_service_charge + product_delivery_charge`. If it doesn't, you get `ES704 Invalid total
+  transaction amount`. Every field is required, so send `0` for the charges you don't use.
+
+`transaction_uuid` must be unique for every request. The docs ask for letters, digits and hyphens
+only, and a UUID fits.
+
+## Sending the customer to eSewa
+
+The browser gets the fields back and submits a hidden form. A `fetch` can't do this, because
+the customer has to actually navigate to eSewa:
+
+```ts
+// in the payment form's submit handler
+const res = await fetch('/api/payment/initiate', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ amount }),
+});
+const { paymentUrl, params } = await res.json();
+
+const form = document.createElement('form');
+form.method = 'POST';
+form.action = paymentUrl;
+for (const [name, value] of Object.entries(params)) {
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = name;
+  input.value = String(value);
+  form.appendChild(input);
+}
+document.body.appendChild(form);
+form.submit();
+```
+
+The repo adds each field by hand. Looping over the object does the same thing and removes a bug
+I had: the server returned `signed_field_name`, while the form posted `signed_field_names`. eSewa
+wants the plural name. Looping means the name the server sends is the name the form posts.
+
+## The success page: where it went wrong
+
+After payment, eSewa redirects to `/success?data=...`. `data` is base64-encoded JSON:
+
+```json
+{
+  "transaction_code": "0LD5CEH",
+  "status": "COMPLETE",
+  "total_amount": "1,000.0",
+  "transaction_uuid": "240613-134231",
+  "product_code": "EPAYTEST",
+  "signed_field_names": "transaction_code,status,total_amount,transaction_uuid,product_code,signed_field_names",
+  "signature": "..."
+}
+```
+
+My success page was a client component. It decoded this with `atob`, showed "Payment
+Successful", and cached the result in `localStorage` so a reload still looked paid. There was a
+`verify-esewa` handler too, but it returned `success: true` for any input. It was a placeholder I
+never finished.
+
+Nothing in that path proves eSewa sent the data. Anyone can base64-encode
+`{"status":"COMPLETE"}` and open `/success?data=...` themselves. If the order were fulfilled
+from that page, it would be free.
+
+## Verifying on the server
+
+Doing the check in a **server component** means it runs before any HTML reaches the browser,
+and the secret key never leaves the server. Three checks, in order:
+
+1. **The signature.** Recompute it over the fields listed in `signed_field_names`, using the
+   values exactly as eSewa sent them, `"1,000.0"` included, and compare.
+2. **Your own record.** The `transaction_uuid` must belong to a pending order, and the amount
+   must match what you charged.
+3. **eSewa's status API.** Ask eSewa directly. This also covers a customer who paid but never
+   made it back to your site.
+
+```ts
+// src/lib/esewa/verify.ts
+import { timingSafeEqual } from 'node:crypto';
+import { signFields } from './signature';
+
+type EsewaResult = Record<string, string>;
+
+export function decodeAndCheckSignature(data: string): EsewaResult | null {
+  let body: EsewaResult;
+  try {
+    body = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+  } catch {
+    return null;
+  }
+  if (!body.signed_field_names || !body.signature) return null;
+
+  const expected = Buffer.from(signFields(body, body.signed_field_names.split(',')), 'base64');
+  const received = Buffer.from(body.signature, 'base64');
+  const ok = received.length === expected.length && timingSafeEqual(received, expected);
+  return ok ? body : null;
+}
+
+export async function fetchEsewaStatus(transactionUuid: string, totalAmount: number) {
+  const url = new URL('/api/epay/transaction/status/', process.env.ESEWA_STATUS_URL);
+  url.searchParams.set('product_code', process.env.ESEWA_MERCHANT_ID!);
+  url.searchParams.set('total_amount', String(totalAmount));
+  url.searchParams.set('transaction_uuid', transactionUuid);
+
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) return null;
+  return (await res.json()) as { status: string; ref_id: string | null; total_amount: number };
+}
+```
+
+`timingSafeEqual` compares in constant time, so the comparison doesn't leak how many bytes
+matched. It throws on buffers of different lengths, which is why the length check comes first.
+
+The page then puts the checks together. In Next.js 15, `searchParams` is a promise:
+
+```tsx
+// src/app/success/page.tsx (a server component: no 'use client')
+import { decodeAndCheckSignature, fetchEsewaStatus } from '@/lib/esewa/verify';
+
+export default async function SuccessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ data?: string }>;
+}) {
+  const { data } = await searchParams;
+  const result = data ? decodeAndCheckSignature(data) : null;
+  if (!result || result.status !== 'COMPLETE') return <Failed reason="Payment could not be verified." />;
+
+  // const order = await db.order.find(result.transaction_uuid)  -- must exist and still be PENDING
+  const paid = Number(result.total_amount.replaceAll(',', ''));
+  // if (!order || order.total !== paid) return <Failed reason="Amount mismatch." />;
+
+  const status = await fetchEsewaStatus(result.transaction_uuid, paid);
+  if (status?.status !== 'COMPLETE') return <Failed reason="eSewa has not confirmed this payment." />;
+
+  // await db.order.markPaid(result.transaction_uuid, status.ref_id)  -- once only
+  return (
+    <main>
+      <h1>Payment successful</h1>
+      <p>Reference: {status.ref_id}</p>
+    </main>
+  );
+}
+
+function Failed({ reason }: { reason: string }) {
+  return <main><h1>Payment not confirmed</h1><p>{reason}</p></main>;
+}
+```
+
+The commented lines are where your database goes. The demo repo has none, but a real shop needs
+them: without a stored order, you can't tell whether this payment is for the amount you asked
+for, or whether it was already used once.
+
+`total_amount` comes back as a formatted string like `"1,000.0"`. Keep it exactly as it is for the
+signature check, and strip the commas only when you need a number.
+
+## What the status API can say
+
+The status endpoint answers with one of these:
+
+| status | meaning | what to do |
+|---|---|---|
+| `COMPLETE` | paid | fulfil the order |
+| `PENDING` | started, not finished | wait, then check again |
+| `AMBIGUOUS` | stuck partway | don't fulfil yet; check again later |
+| `NOT_FOUND` | session expired, or never started | treat as unpaid |
+| `CANCELED` | reversed by eSewa | treat as unpaid |
+| `FULL_REFUND` / `PARTIAL_REFUND` | refunded | update the order |
+
+eSewa's docs suggest using the status API when no response arrives within five minutes. That
+happens more than you'd think: a customer pays, then closes the tab before the redirect. A small
+job that checks orders still `PENDING` after a few minutes catches those.
+
+## The failure page
+
+`failure_url` gets cancelled, failed and pending payments, with nothing you can verify. All it
+can do is show a message and offer a retry. Don't change the order from this page: a pending
+payment may still complete, and the status check will tell you.
+
+## Checklist
+
+- Secret key and signing stay on the server
+- Every amount formatted once and signed exactly as sent
+- A new `transaction_uuid` for every attempt, stored with the expected total
+- Success page checks the signature, your order and the status API before fulfilling
+- Each transaction marked paid only once
+- A background check for orders that stay `PENDING`
+- Production URLs and your own product code and key before going live
+
+The full demo is [on GitHub](https://github.com/Bishuthapa/Esewa-gateway-integration). The
+server-side check above is the piece it needs before it's more than a demo.

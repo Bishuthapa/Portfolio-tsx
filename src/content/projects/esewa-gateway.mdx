@@ -1,22 +1,24 @@
 ---
 name: esewa-gateway
-description: "eSewa payment gateway integration for .NET — start a payment, handle success and failure, verify the transaction."
-stack: [".NET", "C#", "eSewa API"]
+description: "eSewa ePay v2 integration in Next.js — sign the request, send the customer to eSewa, handle success and failure."
+stack: ["Next.js 15", "TypeScript", "React 19", "Tailwind CSS", "eSewa ePay v2"]
 links:
   - { label: "source on github", href: "https://github.com/Bishuthapa/Esewa-gateway-integration" }
+  - { label: "write-up", href: "/blog/esewa-payments-nextjs" }
 ---
 
-A working example of taking payments through **eSewa**, Nepal's most-used digital wallet, from a .NET web app.
+A working example of taking payments through **eSewa**, Nepal's most-used digital wallet, from a Next.js app.
 
 ## What it covers
 
 - **Starting a payment**: build the signed request and send the customer to eSewa.
 - **Success callback**: receive the result when the customer completes the payment.
 - **Failure handling**: a cancelled or failed payment goes to its own path, not a silent dead end.
-- **Verification**: check the transaction with eSewa's official API before treating the order as paid.
-  Never trust the redirect alone.
+- **Verification**: still a stub in the repo. The success page trusts the redirect, which is
+  the gap most eSewa examples share.
 
-## Why
+## Next
 
-Most eSewa examples online stop at the redirect. Verifying the transaction on the server is the step
-that actually stops someone faking a "success" URL, so this example puts it front and centre.
+The [write-up](/blog/esewa-payments-nextjs) walks through the whole flow and adds the missing
+server-side check: verify the response signature, match it to your own order, and confirm with
+eSewa's status API before treating anything as paid.

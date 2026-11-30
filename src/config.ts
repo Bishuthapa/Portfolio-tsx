@@ -44,7 +44,7 @@ export type Project = {
 export const PROJECTS: Project[] = [
   { name: 'office-in-a-box', desc: 'a whole small-office network as code — ansible + vagrant', href: '/projects/office-in-a-box', repo: 'Bishuthapa/office-in-a-box', tag: 'wip' },
   { name: 'erp',   desc: 'multi-tenant ERP platform — .NET 10 + Vue 3',      href: '/projects/erp', repo: null, tag: 'private' },
-  { name: 'esewa-gateway', desc: 'eSewa payment gateway integration for .NET',       href: '/projects/esewa-gateway', repo: 'Bishuthapa/Esewa-gateway-integration' },
+  { name: 'esewa-gateway', desc: 'eSewa payment gateway integration — next.js', href: '/projects/esewa-gateway', repo: 'Bishuthapa/Esewa-gateway-integration' },
   { name: 'videotrimmer', desc: 'browser-side video trimming, zero upload',          href: null, repo: null } /* github.com/Bishuthapa/videotrimer returns 404 (private, renamed or deleted?) */,
   { name: '3knot', desc: 'video sharing platform — vite + react + typescript', href: 'https://3-knot.vercel.app', repo: null }, /* www.3knot.com.np did not resolve on 2026-11-26; using the vercel url */
   { name: '2d-rpg', desc: 'web-based 2D RPG game — kaboom.js', href: null, repo: null, tag: 'wip' },
