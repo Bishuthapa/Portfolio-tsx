@@ -14,11 +14,10 @@ A working example of taking payments through **eSewa**, Nepal's most-used digita
 - **Starting a payment**: build the signed request and send the customer to eSewa.
 - **Success callback**: receive the result when the customer completes the payment.
 - **Failure handling**: a cancelled or failed payment goes to its own path, not a silent dead end.
-- **Verification**: still a stub in the repo. The success page trusts the redirect, which is
-  the gap most eSewa examples share.
+- **Verification**: the server checks the response signature, matches it to its own order, and
+  asks eSewa's status API before showing a payment as successful.
 
-## Next
+## Limits
 
-The [write-up](/blog/esewa-payments-nextjs) walks through the whole flow and adds the missing
-server-side check: verify the response signature, match it to your own order, and confirm with
-eSewa's status API before treating anything as paid.
+It's a demo: orders are kept in memory, so they're lost on restart. A real app needs a database.
+The [write-up](/blog/esewa-payments-nextjs) walks through the whole flow.

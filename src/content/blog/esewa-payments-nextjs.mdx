@@ -14,6 +14,11 @@ This post walks through the whole flow on eSewa's **ePay v2** API, with the code
 and then adds the part it was missing: checking the payment on the server before marking anything
 as paid. The signing and verification code below was checked against eSewa's sandbox.
 
+> **Correction, 29 December 2026:** the first version of this post had a hole in its signature
+> check. It didn't require `status` to be one of the signed fields, so a signature from the payment
+> request could be reused to fake a response. If you copied `decodeAndCheckSignature` before this
+> date, replace it with the version below.
+
 ## How the flow works
 
 1. Your server builds the payment fields and signs three of them with a secret key.
@@ -58,7 +63,7 @@ eSewa wants an HMAC-SHA256 of the signed fields, base64-encoded. The message is
 total_amount=113.00,transaction_uuid=2f1c...,product_code=EPAYTEST
 ```
 
-The repo uses `crypto-js` for this. On the server, Node's built-in `crypto` does the same job
+My first version used `crypto-js` for this. On the server, Node's built-in `crypto` does the same job
 without a dependency:
 
 ```ts
@@ -162,7 +167,7 @@ document.body.appendChild(form);
 form.submit();
 ```
 
-The repo adds each field by hand. Looping over the object does the same thing and removes a bug
+My first version added each field by hand. Looping over the object does the same thing and removes a bug
 I had: the server returned `signed_field_name`, while the form posted `signed_field_names`. eSewa
 wants the plural name. Looping means the name the server sends is the name the form posts.
 
@@ -196,8 +201,8 @@ from that page, it would be free.
 Doing the check in a **server component** means it runs before any HTML reaches the browser,
 and the secret key never leaves the server. Three checks, in order:
 
-1. **The signature.** Recompute it over the fields listed in `signed_field_names`, using the
-   values exactly as eSewa sent them, `"1,000.0"` included, and compare.
+1. **The signature.** Check that `signed_field_names` covers every field you rely on, then
+   recompute the signature using the values exactly as eSewa sent them, `"1,000.0"` included.
 2. **Your own record.** The `transaction_uuid` must belong to a pending order, and the amount
    must match what you charged.
 3. **eSewa's status API.** Ask eSewa directly. This also covers a customer who paid but never
@@ -210,19 +215,35 @@ import { signFields } from './signature';
 
 type EsewaResult = Record<string, string>;
 
+// signed_field_names comes from the URL, so don't let it decide what must be signed.
+const REQUIRED = [
+  'transaction_code', 'status', 'total_amount',
+  'transaction_uuid', 'product_code', 'signed_field_names',
+];
+
 export function decodeAndCheckSignature(data: string): EsewaResult | null {
-  let body: EsewaResult;
+  let body: Record<string, unknown> | null;
   try {
     body = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
   } catch {
     return null;
   }
-  if (!body.signed_field_names || !body.signature) return null;
+  if (typeof body?.signed_field_names !== 'string' || typeof body.signature !== 'string') return null;
 
-  const expected = Buffer.from(signFields(body, body.signed_field_names.split(',')), 'base64');
+  const names = body.signed_field_names.split(',');
+  if (!REQUIRED.every((name) => names.includes(name))) return null;
+
+  const fields: EsewaResult = {};
+  for (const name of names) {
+    const value = body[name];
+    if (typeof value !== 'string') return null;
+    fields[name] = value;
+  }
+
+  const expected = Buffer.from(signFields(fields, names), 'base64');
   const received = Buffer.from(body.signature, 'base64');
   const ok = received.length === expected.length && timingSafeEqual(received, expected);
-  return ok ? body : null;
+  return ok ? fields : null; // only what was signed
 }
 
 export async function fetchEsewaStatus(transactionUuid: string, totalAmount: number) {
@@ -236,6 +257,12 @@ export async function fetchEsewaStatus(transactionUuid: string, totalAmount: num
   return (await res.json()) as { status: string; ref_id: string | null; total_amount: number };
 }
 ```
+
+The `REQUIRED` list is easy to miss, and I missed it at first. Your `initiate` route hands every
+browser a valid signature over `total_amount,transaction_uuid,product_code`. Without the list,
+someone can send those three fields and that signature back to `/success`, add
+`"status": "COMPLETE"`, and pass the check. The status API would still catch it, but the signature
+check would be doing nothing.
 
 `timingSafeEqual` compares in constant time, so the comparison doesn't leak how many bytes
 matched. It throws on buffers of different lengths, which is why the length check comes first.
@@ -276,8 +303,8 @@ function Failed({ reason }: { reason: string }) {
 }
 ```
 
-The commented lines are where your database goes. The demo repo has none, but a real shop needs
-them: without a stored order, you can't tell whether this payment is for the amount you asked
+The commented lines are where your database goes. The demo repo keeps orders in memory, but a real shop needs
+a database: without a stored order, you can't tell whether this payment is for the amount you asked
 for, or whether it was already used once.
 
 `total_amount` comes back as a formatted string like `"1,000.0"`. Keep it exactly as it is for the
@@ -311,10 +338,12 @@ payment may still complete, and the status check will tell you.
 - Secret key and signing stay on the server
 - Every amount formatted once and signed exactly as sent
 - A new `transaction_uuid` for every attempt, stored with the expected total
+- The response signature must cover `status` and every other field you rely on
 - Success page checks the signature, your order and the status API before fulfilling
 - Each transaction marked paid only once
 - A background check for orders that stay `PENDING`
 - Production URLs and your own product code and key before going live
 
-The full demo is [on GitHub](https://github.com/Bishuthapa/Esewa-gateway-integration). The
-server-side check above is the piece it needs before it's more than a demo.
+The full demo, server-side check included, is
+[on GitHub](https://github.com/Bishuthapa/Esewa-gateway-integration). It keeps orders in memory, so
+swap in a database before using it for real.
