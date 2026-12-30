@@ -1,0 +1,33 @@
+---
+name: blogs
+description: "A blogging platform where anyone can sign up, write in Markdown and publish — built with Next.js and MongoDB."
+stack: ["Next.js 16", "React 19", "TypeScript", "Tailwind CSS v4", "MongoDB", "Mongoose", "Vercel Blob", "Vercel"]
+links:
+  - { label: "live site", href: "https://www.bishesh0.com.np/blog" }
+  - { label: "source on github", href: "https://github.com/Bishuthapa/Blogs" }
+---
+
+A multi-author blog: sign up, write a post, publish it, and it gets its own readable address, a place
+in the RSS feed and a place in the sitemap.
+
+## What it does
+
+- **Writing**: a Markdown editor with a toolbar, preview, drafts, and pictures added by button, paste
+  or drag and drop. Unsaved writing is kept in the browser, separately for each account.
+- **Accounts**: signup with an email verification link, login, and password reset by email.
+- **Control**: authors edit and delete their own posts. An admin can remove any published post.
+- **Reading**: pages are cached and built ahead of time, with a layout for phones and a dark theme.
+
+## What needed fixing
+
+The first version worked, but was not safe to share. The rebuild dealt with that first:
+
+- Editing and deleting are checked against the post's owner on the server, not just hidden in the page.
+- Drafts are visible to their author only.
+- A login link can no longer send someone on to another website.
+- Uploads are limited to real JPEG, PNG, WebP and GIF files, up to 4 MB.
+
+## Tests
+
+`npm test` builds the site and checks accounts, post ownership, drafts and login redirects against it.
+GitHub runs it on every pull request, with a throwaway MongoDB and no real email.
