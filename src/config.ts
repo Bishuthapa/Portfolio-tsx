@@ -42,6 +42,7 @@ export type Project = {
 };
 
 export const PROJECTS: Project[] = [
+  { name: 'blogs', desc: 'multi-author blogging platform — next.js + mongodb', href: '/projects/blogs', repo: 'Bishuthapa/Blogs' },
   { name: 'office-in-a-box', desc: 'a whole small-office network as code — ansible + vagrant', href: '/projects/office-in-a-box', repo: 'Bishuthapa/office-in-a-box', tag: 'wip' },
   { name: 'erp',   desc: 'multi-tenant ERP platform — .NET 10 + Vue 3',      href: '/projects/erp', repo: null, tag: 'private' },
   { name: 'esewa-gateway', desc: 'eSewa payment gateway integration — next.js', href: '/projects/esewa-gateway', repo: 'Bishuthapa/Esewa-gateway-integration' },
